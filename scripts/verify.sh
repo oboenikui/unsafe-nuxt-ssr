@@ -61,7 +61,8 @@ request_one() {
     fi
   fi
 
-  printf '%s\t%s\t%s\t%s\t%s\n' "$label" "$code" "$expected" "$rendered" "$match" >"$out"
+  # Use '|' so empty expected/rendered fields still parse reliably.
+  printf '%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" >"$out"
 }
 
 fire_pair() {
@@ -131,7 +132,7 @@ a_ok_200=0
 a_ng_other=0
 a_ok_other=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-18s status=%-3s result=%s\n' "$i" "$label" "$code" "$match"
     if [[ "$label" == "context-ng-human" || "$label" == "context-ng-bot" ]]; then
       if [[ "$code" == "500" ]]; then
@@ -152,7 +153,7 @@ for i in $(seq 1 "$ROUNDS"); do
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-18s status=%-3s result=%s\n' "$i" "$label" "$code" "$match"
     if [[ "$code" == "200" ]]; then
       a_ok_200=$((a_ok_200 + 1))
@@ -173,7 +174,7 @@ b_ng_match=0
 b_ok_mismatch=0
 b_ok_match=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -187,7 +188,7 @@ for i in $(seq 1 "$ROUNDS"); do
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -209,7 +210,7 @@ c_ng_match=0
 c_ok_mismatch=0
 c_ok_match=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -223,7 +224,7 @@ for i in $(seq 1 "$ROUNDS"); do
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS=$'\t' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then

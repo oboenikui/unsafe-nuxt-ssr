@@ -75,7 +75,10 @@ Summary lines at the end of each case aggregate counts.
 ## What is intentionally wrong
 
 - `composables/useBadContext.ts` — calls `useNuxtApp()` / `useRuntimeConfig()` **after** `await`
+- `composables/useGoodContext.ts` — captures those composables **before** `await` (safe)
 - `composables/usePollutedState.ts` — module-scope `ref` shared across requests
-- `stores/badStore.ts` — caches `useBadUserStore()` in a module-level variable
+- `stores/badStore.ts` — caches `useBadUserStore()` in a module-level `store` (singleton across requests)
+
+`nuxt.config.ts` sets `experimental.asyncContext: false` so Case A reproduces on Node production SSR.
 
 Do not “fix” these NG paths; they exist to demonstrate the failure modes.

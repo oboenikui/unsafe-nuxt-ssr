@@ -1,18 +1,16 @@
 /**
- * OK: keep Nuxt context across await via nuxtApp.runWithContext
- * (alternatively: call useNuxtApp/useRuntimeConfig before the await).
+ * OK: capture Nuxt composables before await.
+ * (With experimental.asyncContext=false, native setTimeout still drops context
+ * even inside runWithContext — so capture-before-await is the reliable fix.)
  */
 export async function useGoodContext() {
   const nuxtApp = useNuxtApp()
-  return await nuxtApp.runWithContext(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    const app = useNuxtApp()
-    const config = useRuntimeConfig()
-    return {
-      message: 'context-ok',
-      ssr: import.meta.server,
-      hasApp: Boolean(app),
-      hasConfig: Boolean(config)
-    }
-  })
+  const config = useRuntimeConfig()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  return {
+    message: 'context-ok',
+    ssr: import.meta.server,
+    hasApp: Boolean(nuxtApp),
+    hasConfig: Boolean(config)
+  }
 }

@@ -12,19 +12,18 @@ export const useBadUserStore = defineStore('bad-user', {
 })
 
 /**
- * NG: keep a single store instance at module scope.
- * After the first SSR request initializes it, every later request reuses
- * the same Pinia store object — cross-request user data pollution.
+ * NG: hold one store instance at module scope across SSR requests.
+ *
+ * Pinia is not ready at import time, so the first call initializes
+ * `store` (same idea as `const store = useUserStore()` at module scope)
+ * and every later request reuses that same object → user data leaks.
  */
-// eslint-disable-next-line prefer-const -- intentionally mutated once then shared
-let store: ReturnType<typeof useBadUserStore> | undefined
+export let store: ReturnType<typeof useBadUserStore> | undefined
 
 export function getBadStore() {
   if (!store) {
+    // Equivalent to top-level: const store = useUserStore()
     store = useBadUserStore()
   }
   return store
 }
-
-// Alias matching the "const store = useUserStore()" module-scope pattern
-export { store as moduleScopedStore }
