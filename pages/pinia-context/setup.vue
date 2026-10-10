@@ -2,15 +2,18 @@
 const route = useRoute()
 const requested = String(route.query.user ?? '')
 
-const { store, nuxtState, piniaId } = await useGlobalPinia(requested)
+// Considered implementation: take the store while setup is still synchronous.
+const { store, nuxtState, piniaId } = useConsideredPiniaInSetup(requested)
+
+await new Promise((resolve) => setTimeout(resolve, 80))
 </script>
 
 <template>
   <main>
-    <h1>pinia-context NG</h1>
+    <h1>pinia-context considered — setup</h1>
     <p>
-      After await, Nuxt context is gone. use*Store() still returns a store,
-      bound to the module-level active Pinia.
+      Considered implementation: use*Store() runs in setup, before await, so
+      it injects this request's Pinia.
     </p>
     <p>requested: <span data-testid="requested">{{ requested }}</span></p>
     <p>rendered: <span data-testid="user">{{ store.userName }}</span></p>

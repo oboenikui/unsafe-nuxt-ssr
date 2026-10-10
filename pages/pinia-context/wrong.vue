@@ -2,15 +2,15 @@
 const route = useRoute()
 const requested = String(route.query.user ?? '')
 
-const { store, nuxtState, piniaId } = await useRequestPinia(requested)
+const { store, nuxtState, piniaId } = await useWrongPiniaAfterAwait(requested)
 </script>
 
 <template>
   <main>
-    <h1>pinia-context OK</h1>
+    <h1>pinia-context wrong</h1>
     <p>
-      useNuxtApp() is captured before await. use*Store() runs inside
-      runWithContext, so it injects this request's Pinia.
+      Wrong implementation: use*Store() runs after await, so it binds the
+      module-level active Pinia.
     </p>
     <p>requested: <span data-testid="requested">{{ requested }}</span></p>
     <p>rendered: <span data-testid="user">{{ store.userName }}</span></p>
