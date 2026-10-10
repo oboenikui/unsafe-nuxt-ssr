@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Concurrent SSR verification for Nuxt context-loss and state-pollution bugs.
+# Concurrent SSR verification for Pinia global-fallback and state-pollution bugs.
 # Assumes a production Node server from `nuxt build` + `node .output/server/index.mjs`
 # is listening on BASE_URL (default http://127.0.0.1:3000), or starts one.
 
@@ -22,11 +22,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-extract_user() {
-  # Prefer data-testid="user" span contents from SSR HTML
+extract_testid() {
+  # Text content of the first data-testid="$2" element in SSR HTML
   local body="$1"
-  if echo "$body" | grep -qoE 'data-testid="user"[^>]*>[^<]+'; then
-    echo "$body" | grep -oE 'data-testid="user"[^>]*>[^<]+' | head -1 | sed -E 's/.*>//'
+  local testid="$2"
+  if echo "$body" | grep -qoE "data-testid=\"${testid}\"[^>]*>[^<]+"; then
+    echo "$body" | grep -oE "data-testid=\"${testid}\"[^>]*>[^<]+" | head -1 | sed -E 's/.*>//'
     return 0
   fi
   echo ""
@@ -37,32 +38,26 @@ request_one() {
   local path="$2"
   local expected="$3"
   local out="$4"
-  local code body rendered match
+  local code body rendered nuxt pinia match
 
   body="$(curl -sS -m 10 -w '\n%{http_code}' "$BASE_URL$path" 2>"$out.err" || true)"
   code="$(echo "$body" | tail -n1)"
   body="$(echo "$body" | sed '$d')"
-  rendered="$(extract_user "$body")"
+  rendered="$(extract_testid "$body" user)"
+  nuxt="$(extract_testid "$body" nuxt)"
+  pinia="$(extract_testid "$body" pinia)"
 
-  if [[ -z "$expected" ]]; then
-    # Context-loss routes: only HTTP status matters
-    if [[ "$code" == "200" ]]; then
-      match="ok-status"
-    else
-      match="bad-status"
-    fi
+  if [[ "$code" == "200" && "$rendered" == "$expected" ]]; then
+    match="match"
+  elif [[ "$code" == "200" ]]; then
+    match="MISMATCH"
   else
-    if [[ "$code" == "200" && "$rendered" == "$expected" ]]; then
-      match="match"
-    elif [[ "$code" == "200" ]]; then
-      match="MISMATCH"
-    else
-      match="bad-status"
-    fi
+    match="bad-status"
   fi
 
   # Use '|' so empty expected/rendered fields still parse reliably.
-  printf '%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" >"$out"
+  # nuxt/pinia are empty on routes that do not render those test ids.
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" "$nuxt" "$pinia" >"$out"
 }
 
 fire_pair() {
@@ -125,46 +120,67 @@ echo
 
 ensure_server
 
-# ---- Case A: context loss ----
-echo "--- Case A: context-loss (expect NG 500 / OK 200) ---"
-a_ng_500=0
-a_ok_200=0
-a_ng_other=0
-a_ok_other=0
+# ---- Case A: use*Store after Nuxt context is gone ----
+echo "--- Case A: pinia-context (expect NG mismatches + nuxt=absent / OK clean + nuxt=present) ---"
+a_ng_mismatch=0
+a_ng_match=0
+a_ng_absent=0
+a_ng_present=0
+a_ng_shared_pinia=0
+a_ok_mismatch=0
+a_ok_match=0
+a_ok_absent=0
+a_ok_present=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
-    printf '  [%02d] %-18s status=%-3s result=%s\n' "$i" "$label" "$code" "$match"
-    if [[ "$label" == "context-ng-human" || "$label" == "context-ng-bot" ]]; then
-      if [[ "$code" == "500" ]]; then
-        a_ng_500=$((a_ng_500 + 1))
-      else
-        a_ng_other=$((a_ng_other + 1))
-      fi
-    else
-      if [[ "$code" == "200" ]]; then
-        a_ok_200=$((a_ok_200 + 1))
-      else
-        a_ok_other=$((a_ok_other + 1))
-      fi
+  pair_file="$TMPDIR_VERIFY/pinia-ctx-ng-$i.txt"
+  fire_pair \
+    "pinia-ctx-ng-human" "/pinia-context/ng?user=Ada" "Ada" \
+    "pinia-ctx-ng-bot" "/pinia-context/ng?user=BotUser" "BotUser" >"$pair_file"
+  human_pinia=""
+  bot_pinia=""
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
+    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s nuxt=%-7s pinia=%-4s result=%s\n' \
+      "$i" "$label" "$code" "$expected" "$rendered" "${nuxt:-"-"}" "${pinia:-"-"}" "$match"
+    if [[ "$match" == "MISMATCH" ]]; then
+      a_ng_mismatch=$((a_ng_mismatch + 1))
+    elif [[ "$match" == "match" ]]; then
+      a_ng_match=$((a_ng_match + 1))
     fi
-  done < <(fire_pair \
-    "context-ng-human" "/context-loss/ng" "" \
-    "context-ng-bot" "/context-loss/ng" "")
+    if [[ "$nuxt" == "absent" ]]; then
+      a_ng_absent=$((a_ng_absent + 1))
+    elif [[ "$nuxt" == "present" ]]; then
+      a_ng_present=$((a_ng_present + 1))
+    fi
+    if [[ "$label" == "pinia-ctx-ng-human" ]]; then
+      human_pinia="$pinia"
+    elif [[ "$label" == "pinia-ctx-ng-bot" ]]; then
+      bot_pinia="$pinia"
+    fi
+  done <"$pair_file"
+  if [[ -n "$human_pinia" && "$human_pinia" == "$bot_pinia" ]]; then
+    a_ng_shared_pinia=$((a_ng_shared_pinia + 1))
+  fi
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
-    printf '  [%02d] %-18s status=%-3s result=%s\n' "$i" "$label" "$code" "$match"
-    if [[ "$code" == "200" ]]; then
-      a_ok_200=$((a_ok_200 + 1))
-    else
-      a_ok_other=$((a_ok_other + 1))
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
+    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s nuxt=%-7s pinia=%-4s result=%s\n' \
+      "$i" "$label" "$code" "$expected" "$rendered" "${nuxt:-"-"}" "${pinia:-"-"}" "$match"
+    if [[ "$match" == "MISMATCH" ]]; then
+      a_ok_mismatch=$((a_ok_mismatch + 1))
+    elif [[ "$match" == "match" ]]; then
+      a_ok_match=$((a_ok_match + 1))
+    fi
+    if [[ "$nuxt" == "absent" ]]; then
+      a_ok_absent=$((a_ok_absent + 1))
+    elif [[ "$nuxt" == "present" ]]; then
+      a_ok_present=$((a_ok_present + 1))
     fi
   done < <(fire_pair \
-    "context-ok-human" "/context-loss/ok" "" \
-    "context-ok-bot" "/context-loss/ok" "")
+    "pinia-ctx-ok-human" "/pinia-context/ok?user=Ada" "Ada" \
+    "pinia-ctx-ok-bot" "/pinia-context/ok?user=BotUser" "BotUser")
 done
-echo "  SUMMARY context-loss NG: 500=$a_ng_500 other=$a_ng_other | OK: 200=$a_ok_200 other=$a_ok_other"
+echo "  SUMMARY pinia-context NG: match=$a_ng_match MISMATCH=$a_ng_mismatch nuxt_absent=$a_ng_absent nuxt_present=$a_ng_present shared_pinia_pairs=$a_ng_shared_pinia | OK: match=$a_ok_match MISMATCH=$a_ok_mismatch nuxt_absent=$a_ok_absent nuxt_present=$a_ok_present"
 echo
 
 # ---- Case B: state pollution ----
@@ -241,7 +257,7 @@ echo
 
 echo "=== Done ==="
 echo "Reading guide:"
-echo "  - context-loss NG should show many HTTP 500 (nuxt instance unavailable)."
-echo "  - context-loss OK should stay HTTP 200."
+echo "  - pinia-context NG should show nuxt=absent and MISMATCH (shared global activePinia)."
+echo "  - pinia-context OK should show nuxt=present and match (request Pinia via runWithContext)."
 echo "  - state-pollution / pinia-pollution NG should show MISMATCH (swapped user names)."
 echo "  - corresponding OK routes should stay match."

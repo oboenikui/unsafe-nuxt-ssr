@@ -1,0 +1,24 @@
+/**
+ * OK: same await, but resolve the store inside the captured request.
+ *
+ * useNuxtApp() is called before await. After the context is gone,
+ * nuxtApp.runWithContext() sets Vue's currentApp for the synchronous
+ * use*Store() call, so inject(piniaSymbol) returns this request's Pinia
+ * instead of the module-level activePinia.
+ */
+export async function useRequestPinia(requestedUser: string) {
+  const nuxtApp = useNuxtApp()
+  await new Promise((resolve) => setTimeout(resolve, 40))
+
+  let nuxtState = 'absent'
+  const store = nuxtApp.runWithContext(() => {
+    nuxtState = tryUseNuxtApp() ? 'present' : 'absent'
+    return useContextUserStore()
+  })
+  const piniaId = piniaDebugId(store.$pinia)
+  store.setUserName(requestedUser)
+
+  await new Promise((resolve) => setTimeout(resolve, 80))
+
+  return { store, nuxtState, piniaId }
+}

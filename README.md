@@ -1,9 +1,10 @@
 # unsafe-nuxt-ssr
 
-Minimal Nuxt 3 SSR app that reproduces and verifies:
+Minimal Nuxt 3 SSR app that reproduces and verifies cross-request state pollution:
 
-1. **Nuxt context loss after `await`** (`nuxt instance unavailable` → HTTP 500)
-2. **Cross-request state pollution** (module-scope `ref` / Pinia singleton → swapped user data)
+1. **Pinia global fallback after Nuxt context is lost** (`use*Store()` binds to module-level `activePinia`)
+2. **Module-scope `ref` pollution**
+3. **Explicit Pinia store singleton** (module-level cache of `use*Store()`)
 
 ## Install
 
@@ -24,7 +25,7 @@ Server listens on `http://127.0.0.1:3000` by default (`PORT` / `HOST` env vars a
 
 | Case | NG | OK |
 |------|----|----|
-| A context loss | `/context-loss/ng` | `/context-loss/ok` |
+| A Pinia after lost context | `/pinia-context/ng?user=Ada` | `/pinia-context/ok?user=Ada` |
 | B module `ref` | `/state-pollution/ng?user=Alice` | `/state-pollution/ok?user=Alice` |
 | C Pinia singleton | `/pinia-pollution/ng?user=Bob` | `/pinia-pollution/ok?user=Bob` |
 
@@ -53,20 +54,22 @@ Optional env:
 Each line looks like:
 
 ```text
-[01] state-ng-human         status=200 expected=Alice    rendered=BotUser  result=MISMATCH
+[01] pinia-ctx-ng-human     status=200 expected=Ada      rendered=BotUser  nuxt=absent pinia=2 result=MISMATCH
 ```
 
 | Field | Meaning |
 |-------|---------|
 | `status` | HTTP status from the production SSR response |
-| `expected` | Query `user` for that request (empty for context-loss) |
+| `expected` | Query `user` for that request |
 | `rendered` | Value parsed from `data-testid="user"` in SSR HTML |
-| `result` | `match` / `MISMATCH` / `ok-status` / `bad-status` |
+| `nuxt` | `present` / `absent` from `data-testid="nuxt"` when the page reports it (Case A) |
+| `pinia` | Debug id of the Pinia instance `use*Store()` bound (Case A) |
+| `result` | `match` / `MISMATCH` / `bad-status` |
 
 **Expected pattern**
 
-- **Case A NG**: many `status=500` (`nuxt instance unavailable` after await)
-- **Case A OK**: `status=200`
+- **Case A NG**: `nuxt=absent`, and `MISMATCH` under concurrency (both requests share one `pinia` id)
+- **Case A OK**: `nuxt=present`, `match` only (distinct `pinia` ids)
 - **Case B/C NG**: `MISMATCH` under concurrency (human sees bot name or vice versa)
 - **Case B/C OK**: `match` only
 
@@ -74,11 +77,11 @@ Summary lines at the end of each case aggregate counts.
 
 ## What is intentionally wrong
 
-- `composables/useBadContext.ts` — calls `useNuxtApp()` / `useRuntimeConfig()` **after** `await`
-- `composables/useGoodContext.ts` — captures those composables **before** `await` (safe)
+- `composables/useGlobalPinia.ts` — after `await`, calls `useContextUserStore()`. Nuxt context is already gone (`tryUseNuxtApp()` is null; `useNuxtApp()` would throw). Pinia does not throw: `hasInjectionContext()` is false, so `useStore()` skips `inject()` and uses the module-level `activePinia`. The Nuxt plugin's `setActivePinia(pinia)` makes that slot the latest request's instance, so overlapping SSR requests share one store.
+- `composables/useRequestPinia.ts` — captures `useNuxtApp()` before `await`, then calls `useContextUserStore()` inside `nuxtApp.runWithContext()` so `inject(piniaSymbol)` returns this request's Pinia.
 - `composables/usePollutedState.ts` — module-scope `ref` shared across requests
 - `stores/badStore.ts` — caches `useBadUserStore()` in a module-level `store` (singleton across requests)
 
-`nuxt.config.ts` sets `experimental.asyncContext: false` so Case A reproduces on Node production SSR.
+`nuxt.config.ts` sets `experimental.asyncContext: false` so a native `await` drops the Nuxt context on Node production SSR.
 
 Do not “fix” these NG paths; they exist to demonstrate the failure modes.
