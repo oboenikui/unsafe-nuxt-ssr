@@ -190,7 +190,7 @@ b_ng_match=0
 b_ok_mismatch=0
 b_ok_match=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -204,7 +204,7 @@ for i in $(seq 1 "$ROUNDS"); do
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -226,7 +226,7 @@ c_ng_match=0
 c_ok_mismatch=0
 c_ok_match=0
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then
@@ -240,7 +240,7 @@ for i in $(seq 1 "$ROUNDS"); do
 done
 
 for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match; do
+  while IFS='|' read -r label code expected rendered match nuxt pinia; do
     printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
       "$i" "$label" "$code" "$expected" "$rendered" "$match"
     if [[ "$match" == "MISMATCH" ]]; then

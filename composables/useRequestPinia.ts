@@ -11,11 +11,12 @@ export async function useRequestPinia(requestedUser: string) {
   await new Promise((resolve) => setTimeout(resolve, 40))
 
   let nuxtState = 'absent'
-  const store = nuxtApp.runWithContext(() => {
+  // Server runWithContext goes through unctx callAsync and returns a Promise.
+  const store = await nuxtApp.runWithContext(() => {
     nuxtState = tryUseNuxtApp() ? 'present' : 'absent'
     return useContextUserStore()
   })
-  const piniaId = piniaDebugId(store.$pinia)
+  const piniaId = piniaDebugId(piniaOf(store))
   store.setUserName(requestedUser)
 
   await new Promise((resolve) => setTimeout(resolve, 80))

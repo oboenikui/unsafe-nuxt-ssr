@@ -17,7 +17,7 @@ export async function useGlobalPinia(requestedUser: string) {
 
   const nuxtState = tryUseNuxtApp() ? 'present' : 'absent'
   const store = useContextUserStore()
-  const piniaId = piniaDebugId(store.$pinia)
+  const piniaId = piniaDebugId(piniaOf(store))
   store.setUserName(requestedUser)
 
   // Keep the shared store alive so the other in-flight request can overwrite it
