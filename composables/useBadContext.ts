@@ -1,7 +1,7 @@
 /**
- * NG: awaits, then calls Nuxt composables.
- * On SSR the async context is lost after await, so useNuxtApp()/useRuntimeConfig()
- * throw "nuxt instance unavailable" and the request returns 500.
+ * NG: await の後に Nuxt コンポーザブルを呼び出す。
+ * SSR では await の後に非同期コンテキストが失われるため、useNuxtApp() や useRuntimeConfig() が
+ * "nuxt instance unavailable" をスローし、リクエストは 500 エラーとなる。
  */
 export async function useBadContext() {
   await new Promise((resolve) => setTimeout(resolve, 30))

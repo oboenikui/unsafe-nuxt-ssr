@@ -4,7 +4,7 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt'],
   compatibilityDate: '2024-11-01',
   devtools: { enabled: false },
-  // Keep default-off behavior explicit so Case A (context loss after await) reproduces.
+  // ケース A（await 後のコンテキスト喪失）を再現させるため、デフォルト無効の挙動を明示的に維持。
   experimental: {
     asyncContext: false
   }

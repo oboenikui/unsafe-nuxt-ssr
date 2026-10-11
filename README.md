@@ -1,84 +1,84 @@
 # unsafe-nuxt-ssr
 
-Minimal Nuxt 3 SSR app that reproduces and verifies:
+以下を再現および検証するための最小限の Nuxt 3 SSR アプリケーションです:
 
-1. **Nuxt context loss after `await`** (`nuxt instance unavailable` → HTTP 500)
-2. **Cross-request state pollution** (module-scope `ref` / Pinia singleton → swapped user data)
+1. **`await` 後の Nuxt コンテキスト喪失** (`nuxt instance unavailable` → HTTP 500)
+2. **リクエスト間での状態汚染（Cross-request state pollution）** (モジュールスコープの `ref` / Pinia のシングルトン → ユーザーデータの取り違え)
 
-## Install
+## インストール
 
 ```bash
 npm install
 ```
 
-## Build & run production Node SSR
+## プロダクション Node SSR のビルド & 実行
 
 ```bash
 npm run build
 node .output/server/index.mjs
 ```
 
-Server listens on `http://127.0.0.1:3000` by default (`PORT` / `HOST` env vars apply).
+サーバーはデフォルトで `http://127.0.0.1:3000` でリッスンします（`PORT` / `HOST` 環境変数が適用されます）。
 
-## Routes
+## ルート一覧
 
-| Case | NG | OK |
+| ケース | NG | OK |
 |------|----|----|
-| A context loss | `/context-loss/ng` | `/context-loss/ok` |
-| B module `ref` | `/state-pollution/ng?user=Alice` | `/state-pollution/ok?user=Alice` |
-| C Pinia singleton | `/pinia-pollution/ng?user=Bob` | `/pinia-pollution/ok?user=Bob` |
+| A コンテキスト喪失 | `/context-loss/ng` | `/context-loss/ok` |
+| B モジュールスコープの `ref` | `/state-pollution/ng?user=Alice` | `/state-pollution/ok?user=Alice` |
+| C Pinia シングルトン | `/pinia-pollution/ng?user=Bob` | `/pinia-pollution/ok?user=Bob` |
 
-## Verify under concurrent load
+## 並行負荷環境での検証
 
-With the production server already running:
-
-```bash
-bash scripts/verify.sh
-```
-
-Or let the script build/start the server itself:
+プロダクションサーバーがすでに起動している場合:
 
 ```bash
 bash scripts/verify.sh
 ```
 
-Optional env:
+またはスクリプトにサーバーのビルド／起動を任せる場合:
 
-- `BASE_URL` (default `http://127.0.0.1:3000`)
-- `PORT` (default `3000`) when the script starts the server
-- `ROUNDS` (default `20`) concurrent human+bot pairs per scenario
+```bash
+bash scripts/verify.sh
+```
 
-### How to read the output
+任意の環境変数:
 
-Each line looks like:
+- `BASE_URL` (デフォルト `http://127.0.0.1:3000`)
+- `PORT` (スクリプトがサーバーを起動する場合のデフォルト `3000`)
+- `ROUNDS` (各シナリオにおける並行 human+bot ペアの回数、デフォルト `20`)
+
+### 出力の見方
+
+各行は次のようになります:
 
 ```text
 [01] state-ng-human         status=200 expected=Alice    rendered=BotUser  result=MISMATCH
 ```
 
-| Field | Meaning |
+| フィールド | 意味 |
 |-------|---------|
-| `status` | HTTP status from the production SSR response |
-| `expected` | Query `user` for that request (empty for context-loss) |
-| `rendered` | Value parsed from `data-testid="user"` in SSR HTML |
+| `status` | プロダクション SSR レスポンスの HTTP ステータス |
+| `expected` | そのリクエストのクエリパラメータ `user`（context-loss の場合は空） |
+| `rendered` | SSR HTML 内の `data-testid="user"` からパースされた値 |
 | `result` | `match` / `MISMATCH` / `ok-status` / `bad-status` |
 
-**Expected pattern**
+**期待される挙動**
 
-- **Case A NG**: many `status=500` (`nuxt instance unavailable` after await)
-- **Case A OK**: `status=200`
-- **Case B/C NG**: `MISMATCH` under concurrency (human sees bot name or vice versa)
-- **Case B/C OK**: `match` only
+- **ケース A NG**: 多数の `status=500`（await 後の `nuxt instance unavailable`）
+- **ケース A OK**: `status=200`
+- **ケース B/C NG**: 並行リクエスト時の `MISMATCH`（人間側のリクエストに bot 名が表示される、またはその逆）
+- **ケース B/C OK**: `match` のみ
 
-Summary lines at the end of each case aggregate counts.
+各ケースの最後にあるサマリー行に集計結果が表示されます。
 
-## What is intentionally wrong
+## 意図的に問題がある箇所
 
-- `composables/useBadContext.ts` — calls `useNuxtApp()` / `useRuntimeConfig()` **after** `await`
-- `composables/useGoodContext.ts` — captures those composables **before** `await` (safe)
-- `composables/usePollutedState.ts` — module-scope `ref` shared across requests
-- `stores/badStore.ts` — caches `useBadUserStore()` in a module-level `store` (singleton across requests)
+- `composables/useBadContext.ts` — `await` の**後**に `useNuxtApp()` / `useRuntimeConfig()` を呼び出している
+- `composables/useGoodContext.ts` — `await` の**前**にそれらのコンポーザブルを退避・保持している（安全）
+- `composables/usePollutedState.ts` — リクエスト間で共有されるモジュールスコープの `ref`
+- `stores/badStore.ts` — モジュールレベルの `store` に `useBadUserStore()` をキャッシュしている（リクエスト間でシングルトン）
 
-`nuxt.config.ts` sets `experimental.asyncContext: false` so Case A reproduces on Node production SSR.
+`nuxt.config.ts` で `experimental.asyncContext: false` を設定しているため、Node プロダクション SSR 上でケース A が再現します。
 
-Do not “fix” these NG paths; they exist to demonstrate the failure modes.
+これらの NG パスは失敗例を実証するために存在するため、修正（fix）しないでください。

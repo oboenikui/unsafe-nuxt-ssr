@@ -2,10 +2,10 @@
 const route = useRoute()
 const requested = String(route.query.user ?? '')
 
-// Intentionally wrong: shared module-scope ref
+// 意図的な問題: 共有されたモジュールスコープの ref
 const { userName } = usePollutedState(requested)
 
-// Widen the race window so concurrent SSR requests can collide
+// 並行 SSR リクエストが衝突しやすいよう、レースコンディションの発生猶予時間を広げる
 await new Promise((resolve) => setTimeout(resolve, 80))
 </script>
 

@@ -2,7 +2,7 @@
 const route = useRoute()
 const requested = String(route.query.user ?? '')
 
-// OK: call the store composable inside setup (per-request)
+// OK: setup 内でストアのコンポーザブルを呼び出す（リクエストごとに取得）
 const store = useGoodUserStore()
 store.setUserName(requested)
 

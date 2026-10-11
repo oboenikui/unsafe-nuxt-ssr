@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Concurrent SSR verification for Nuxt context-loss and state-pollution bugs.
-# Assumes a production Node server from `nuxt build` + `node .output/server/index.mjs`
-# is listening on BASE_URL (default http://127.0.0.1:3000), or starts one.
+# Nuxt のコンテキスト喪失および状態汚染バグに対する並行 SSR 検証スクリプト。
+# `nuxt build` + `node .output/server/index.mjs` によるプロダクション Node サーバーが
+# BASE_URL (デフォルト http://127.0.0.1:3000) でリッスンしていることを前提とし、起動していない場合は起動します。
 
 set -u
 
@@ -23,7 +23,7 @@ cleanup() {
 trap cleanup EXIT
 
 extract_user() {
-  # Prefer data-testid="user" span contents from SSR HTML
+  # SSR HTML 内の data-testid="user" span の内容を優先して取得
   local body="$1"
   if echo "$body" | grep -qoE 'data-testid="user"[^>]*>[^<]+'; then
     echo "$body" | grep -oE 'data-testid="user"[^>]*>[^<]+' | head -1 | sed -E 's/.*>//'
@@ -45,7 +45,7 @@ request_one() {
   rendered="$(extract_user "$body")"
 
   if [[ -z "$expected" ]]; then
-    # Context-loss routes: only HTTP status matters
+    # コンテキスト喪失ルート: HTTP ステータスのみが対象
     if [[ "$code" == "200" ]]; then
       match="ok-status"
     else
@@ -61,7 +61,7 @@ request_one() {
     fi
   fi
 
-  # Use '|' so empty expected/rendered fields still parse reliably.
+  # expected / rendered が空の場合でも確実にパースできるよう '|' を区切り文字として使用
   printf '%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" >"$out"
 }
 
@@ -125,7 +125,7 @@ echo
 
 ensure_server
 
-# ---- Case A: context loss ----
+# ---- ケース A: コンテキスト喪失 ----
 echo "--- Case A: context-loss (expect NG 500 / OK 200) ---"
 a_ng_500=0
 a_ok_200=0
@@ -167,7 +167,7 @@ done
 echo "  SUMMARY context-loss NG: 500=$a_ng_500 other=$a_ng_other | OK: 200=$a_ok_200 other=$a_ok_other"
 echo
 
-# ---- Case B: state pollution ----
+# ---- ケース B: 状態汚染 ----
 echo "--- Case B: state-pollution (expect NG mismatches / OK clean) ---"
 b_ng_mismatch=0
 b_ng_match=0
@@ -203,7 +203,7 @@ done
 echo "  SUMMARY state-pollution NG: match=$b_ng_match MISMATCH=$b_ng_mismatch | OK: match=$b_ok_match MISMATCH=$b_ok_mismatch"
 echo
 
-# ---- Case C: pinia pollution ----
+# ---- ケース C: Pinia 汚染 ----
 echo "--- Case C: pinia-pollution (expect NG mismatches / OK clean) ---"
 c_ng_mismatch=0
 c_ng_match=0
@@ -240,8 +240,8 @@ echo "  SUMMARY pinia-pollution NG: match=$c_ng_match MISMATCH=$c_ng_mismatch | 
 echo
 
 echo "=== Done ==="
-echo "Reading guide:"
-echo "  - context-loss NG should show many HTTP 500 (nuxt instance unavailable)."
-echo "  - context-loss OK should stay HTTP 200."
-echo "  - state-pollution / pinia-pollution NG should show MISMATCH (swapped user names)."
-echo "  - corresponding OK routes should stay match."
+echo "結果の読み方:"
+echo "  - context-loss NG では多数の HTTP 500 (nuxt instance unavailable) が発生するはずです。"
+echo "  - context-loss OK は HTTP 200 を維持するはずです。"
+echo "  - state-pollution / pinia-pollution NG では MISMATCH (ユーザー名の取り違え) が発生するはずです。"
+echo "  - 対応する OK ルートはすべて match を維持するはずです。"
