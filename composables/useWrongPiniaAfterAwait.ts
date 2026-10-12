@@ -1,11 +1,11 @@
 /**
- * Wrong implementation.
+ * 問題のある実装 (Wrong implementation)。
  *
- * After await, Nuxt context is gone: tryUseNuxtApp() is null and useNuxtApp()
- * would throw. use*Store() does not throw there. hasInjectionContext() is
- * false, so Pinia skips inject(piniaSymbol) and uses the module-level
- * activePinia written by the latest request's plugin. Concurrent SSR requests
- * then share one store.
+ * await 後は Nuxt コンテキストが失われるため、tryUseNuxtApp() は null を返し、useNuxtApp() は
+ * 例外をスローする。しかし use*Store() はここでは例外をスローしない。hasInjectionContext() が
+ * false になるため、Pinia は inject(piniaSymbol) をスキップし、最新のリクエストのプラグインによって
+ * 設定されたモジュールレベルの activePinia を使用する。その結果、並行する SSR リクエスト間で
+ * 単一のストアが共有されてしまう。
  */
 export async function useWrongPiniaAfterAwait(requestedUser: string) {
   await new Promise((resolve) => setTimeout(resolve, 40))
@@ -15,8 +15,8 @@ export async function useWrongPiniaAfterAwait(requestedUser: string) {
   const piniaId = piniaDebugId(piniaOf(store))
   store.setUserName(requestedUser)
 
-  // Keep the shared store alive so the other in-flight request can overwrite it
-  // before either response is rendered.
+  // どちらのレスポンスもレンダリングされる前に、処理中のもう一方のリクエストが
+  // 共有ストアを上書きできるよう待機時間を設ける。
   await new Promise((resolve) => setTimeout(resolve, 80))
 
   return { store, nuxtState, piniaId }

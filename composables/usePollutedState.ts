@@ -1,6 +1,6 @@
 /**
- * NG: module-scope ref is shared across concurrent SSR requests.
- * Two overlapping requests can overwrite each other's userName.
+ * NG: モジュールスコープの ref は並行する SSR リクエスト間で共有される。
+ * 重複する2つのリクエストが互いの userName を上書きしてしまう可能性がある。
  */
 const userName = ref('')
 

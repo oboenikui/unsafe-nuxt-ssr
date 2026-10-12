@@ -9,8 +9,7 @@ const { store, nuxtState, piniaId } = await useConsideredPiniaInRunWithContext(r
   <main>
     <h1>pinia-context considered — runWithContext</h1>
     <p>
-      Considered implementation: useNuxtApp() is captured before await, and
-      use*Store() runs inside runWithContext.
+      検討された実装: await 前に useNuxtApp() を退避・取得し、runWithContext 内で use*Store() を実行します。
     </p>
     <p>requested: <span data-testid="requested">{{ requested }}</span></p>
     <p>rendered: <span data-testid="user">{{ store.userName }}</span></p>

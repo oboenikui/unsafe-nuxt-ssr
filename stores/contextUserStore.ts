@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 
 /**
- * Shared store id for the lost-context Pinia repro.
- * The store definition is fine. The bug is which Pinia instance
- * useContextUserStore() binds to after Nuxt context is gone.
+ * コンテキスト喪失時の Pinia 再現用の共通ストア ID。
+ * ストア定義自体には問題はなく、Nuxt コンテキスト喪失後に
+ * useContextUserStore() がどの Pinia インスタンスにバインドされるかが不具合の原因となる。
  */
 export const useContextUserStore = defineStore('context-user', {
   state: () => ({
@@ -19,7 +19,7 @@ export const useContextUserStore = defineStore('context-user', {
 const piniaIds = new WeakMap<object, number>()
 let nextPiniaId = 1
 
-/** Stable label so concurrent SSR responses can show a shared Pinia instance. */
+/** 並行 SSR レスポンスで同一の Pinia インスタンスが共有されていることを示すための固定ラベル */
 export function piniaDebugId(pinia: object | null | undefined) {
   if (pinia == null || typeof pinia !== 'object') return 0
   const existing = piniaIds.get(pinia)
@@ -29,7 +29,7 @@ export function piniaDebugId(pinia: object | null | undefined) {
   return id
 }
 
-/** Pinia 2 stores keep their instance on `_p` (production builds omit `$pinia`). */
+/** Pinia 2 のストアはインスタンスを `_p` に保持する（プロダクションビルドでは `$pinia` は省略される）。 */
 export function piniaOf(store: object) {
   return (store as { _p?: object })._p
 }

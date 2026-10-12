@@ -1,5 +1,5 @@
 /**
- * OK: useState is request-scoped on SSR, so concurrent users do not collide.
+ * OK: useState は SSR 時にリクエスト単位でスコープされるため、並行ユーザー同士で競合しない。
  */
 export function useSafeState(requestedUser: string) {
   const userName = useState('safe-user-name', () => '')

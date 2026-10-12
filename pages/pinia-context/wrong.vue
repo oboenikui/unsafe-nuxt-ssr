@@ -9,8 +9,7 @@ const { store, nuxtState, piniaId } = await useWrongPiniaAfterAwait(requested)
   <main>
     <h1>pinia-context wrong</h1>
     <p>
-      Wrong implementation: use*Store() runs after await, so it binds the
-      module-level active Pinia.
+      問題のある実装: await 後に use*Store() が実行されるため、モジュールレベルのアクティブな Pinia にバインドされます。
     </p>
     <p>requested: <span data-testid="requested">{{ requested }}</span></p>
     <p>rendered: <span data-testid="user">{{ store.userName }}</span></p>

@@ -12,17 +12,17 @@ export const useBadUserStore = defineStore('bad-user', {
 })
 
 /**
- * NG: hold one store instance at module scope across SSR requests.
+ * NG: SSR リクエスト間で単一のストアインスタンスをモジュールスコープに保持する。
  *
- * Pinia is not ready at import time, so the first call initializes
- * `store` (same idea as `const store = useUserStore()` at module scope)
- * and every later request reuses that same object → user data leaks.
+ * インポート時点では Pinia が準備できていないため、初回の呼び出しで `store` が初期化され
+ * （モジュールスコープでの `const store = useUserStore()` と同等の状態）、
+ * それ以降のすべてのリクエストが同一のオブジェクトを再利用するため、ユーザーデータの漏洩・取り違えが発生する。
  */
 export let store: ReturnType<typeof useBadUserStore> | undefined
 
 export function getBadStore() {
   if (!store) {
-    // Equivalent to top-level: const store = useUserStore()
+    // トップレベルの `const store = useUserStore()` と同等
     store = useBadUserStore()
   }
   return store

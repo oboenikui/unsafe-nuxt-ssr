@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Concurrent SSR verification for Pinia global-fallback and state-pollution bugs.
-# Assumes a production Node server from `nuxt build` + `node .output/server/index.mjs`
-# is listening on BASE_URL (default http://127.0.0.1:3000), or starts one.
+# Pinia のグローバルフォールバックおよび状態汚染バグに対する並行 SSR 検証スクリプト。
+# `nuxt build` + `node .output/server/index.mjs` によるプロダクション Node サーバーが
+# BASE_URL (デフォルト http://127.0.0.1:3000) でリッスンしていることを前提とし、起動していない場合は起動します。
 
 set -u
 
@@ -23,7 +23,7 @@ cleanup() {
 trap cleanup EXIT
 
 extract_testid() {
-  # Text content of the first data-testid="$2" element in SSR HTML
+  # SSR HTML 内の最初の data-testid="$2" 要素のテキストコンテンツを取得
   local body="$1"
   local testid="$2"
   if echo "$body" | grep -qoE "data-testid=\"${testid}\"[^>]*>[^<]+"; then
@@ -55,8 +55,8 @@ request_one() {
     match="bad-status"
   fi
 
-  # Use '|' so empty expected/rendered fields still parse reliably.
-  # nuxt/pinia are empty on routes that do not render those test ids.
+  # expected / rendered が空の場合でも確実にパースできるよう '|' を区切り文字として使用。
+  # それらの test id をレンダリングしないルートでは nuxt/pinia は空になります。
   printf '%s|%s|%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" "$nuxt" "$pinia" >"$out"
 }
 
@@ -118,7 +118,7 @@ echo "BASE_URL=$BASE_URL  ROUNDS=$ROUNDS"
 echo "Columns: label  http_status  expected_user  rendered_user  result"
 echo
 
-# Case C: one pattern (wrong, or one of the two considered implementations).
+# ケース C: いずれかのパターン（wrong、または 2 つの検討された実装のいずれか）。
 verify_pinia_context() {
   local title="$1"
   local path="$2"
@@ -162,7 +162,7 @@ verify_pinia_context() {
 
 ensure_server
 
-# ---- Case A: state pollution ----
+# ---- ケース A: 状態汚染 ----
 echo "--- Case A: state-pollution (expect NG mismatches / OK clean) ---"
 b_ng_mismatch=0
 b_ng_match=0
@@ -198,7 +198,7 @@ done
 echo "  SUMMARY state-pollution NG: match=$b_ng_match MISMATCH=$b_ng_mismatch | OK: match=$b_ok_match MISMATCH=$b_ok_mismatch"
 echo
 
-# ---- Case B: pinia pollution ----
+# ---- ケース B: Pinia 汚染 ----
 echo "--- Case B: pinia-pollution (expect NG mismatches / OK clean) ---"
 c_ng_mismatch=0
 c_ng_match=0
@@ -234,7 +234,7 @@ done
 echo "  SUMMARY pinia-pollution NG: match=$c_ng_match MISMATCH=$c_ng_mismatch | OK: match=$c_ok_match MISMATCH=$c_ok_mismatch"
 echo
 
-# ---- Case C: use*Store after Nuxt context is gone ----
+# ---- ケース C: Nuxt コンテキスト喪失後の use*Store ----
 echo "--- Case C: pinia-context wrong (expect nuxt=absent, shared pinia, MISMATCH) ---"
 verify_pinia_context "pinia-context wrong" "/pinia-context/wrong" "pinia-ctx-wrong"
 echo
@@ -246,8 +246,8 @@ verify_pinia_context "pinia-context run-with-context" "/pinia-context/run-with-c
 echo
 
 echo "=== Done ==="
-echo "Reading guide:"
-echo "  - state-pollution / pinia-pollution NG should show MISMATCH (swapped user names)."
-echo "  - corresponding OK routes should stay match."
-echo "  - pinia-context wrong should show nuxt=absent and MISMATCH (shared global activePinia)."
-echo "  - pinia-context setup and run-with-context should show nuxt=present and match."
+echo "結果の読み方:"
+echo "  - state-pollution / pinia-pollution NG では MISMATCH (ユーザー名の取り違え) が発生するはずです。"
+echo "  - 対応する OK ルートは match を維持するはずです。"
+echo "  - pinia-context wrong では nuxt=absent かつ MISMATCH (共有のグローバル activePinia) が発生するはずです。"
+echo "  - pinia-context setup および run-with-context は nuxt=present かつ match を維持するはずです。"

@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 
 /**
- * OK: define the store only. Call useGoodUserStore() inside page/composable
- * setup so each SSR request gets its own Pinia-backed instance.
+ * OK: ストアの定義のみを行う。各 SSR リクエストが自身の Pinia インスタンスを取得できるよう、
+ * ページやコンポーザブルの setup 内で useGoodUserStore() を呼び出す。
  */
 export const useGoodUserStore = defineStore('good-user', {
   state: () => ({

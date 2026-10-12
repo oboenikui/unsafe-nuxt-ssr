@@ -2,11 +2,11 @@
 const route = useRoute()
 const requested = String(route.query.user ?? '')
 
-// Intentionally wrong: module-scoped singleton store instance
+// 意図的な問題: モジュールスコープのシングルトンストアインスタンス
 const store = getBadStore()
 store.setUserName(requested)
 
-// Widen the race window for concurrent SSR pollution
+// 並行 SSR での汚染が発生しやすいよう、レースコンディションの発生猶予時間を広げる
 await new Promise((resolve) => setTimeout(resolve, 80))
 </script>
 
