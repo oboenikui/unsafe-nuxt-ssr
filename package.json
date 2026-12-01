@@ -6,12 +6,17 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "start": "node .output/server/index.mjs",
-    "verify": "bash scripts/verify.sh"
+    "verify": "bash scripts/verify.sh",
+    "lint": "eslint composables middleware"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",
     "nuxt": "^4.7.1",
     "pinia": "^4.1.0",
     "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

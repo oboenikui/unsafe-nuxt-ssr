@@ -162,11 +162,17 @@ ensure_server
 echo "--- pinia-context wrong (expect nuxt=absent, shared pinia, MISMATCH) ---"
 verify_pinia_context "pinia-context wrong" "/pinia-context/wrong" "pinia-ctx-wrong"
 echo
+echo "--- pinia-context middleware-wrong (expect nuxt=present, shared pinia, MISMATCH) ---"
+verify_pinia_context "pinia-context middleware-wrong" "/pinia-context/middleware-wrong" "pinia-ctx-mw-wrong"
+echo
 echo "--- pinia-context setup (expect nuxt=present, distinct pinia, match) ---"
 verify_pinia_context "pinia-context setup" "/pinia-context/setup" "pinia-ctx-setup"
 echo
 echo "--- pinia-context runWithContext (expect nuxt=present, distinct pinia, match) ---"
 verify_pinia_context "pinia-context run-with-context" "/pinia-context/run-with-context" "pinia-ctx-runctx"
+echo
+echo "--- pinia-context explicit-pinia (expect nuxt=absent, distinct pinia, match) ---"
+verify_pinia_context "pinia-context explicit-pinia" "/pinia-context/explicit-pinia" "pinia-ctx-explicit"
 echo
 
 echo "=== Done ==="

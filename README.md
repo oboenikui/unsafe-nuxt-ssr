@@ -1,6 +1,6 @@
 # unsafe-nuxt-ssr
 
-Nuxt の SSR において、`await` によるコンテキスト喪失後に `use*Store()` を呼び出した結果、Pinia のグローバルフォールバック（`activePinia`）を通じてリクエスト間の状態汚染（Cross-request state pollution）が発生する現象を再現および検証するための最小限の Nuxt SSR アプリケーションです。
+Nuxt の SSR において、`await` の後に引数なしで `use*Store()` を呼び出した結果、Vue インジェクションコンテキストの喪失と Pinia のグローバルフォールバック（`activePinia`）が噛み合ってリクエスト間の状態汚染（Cross-request state pollution）が発生する現象を再現・検証する最小限の Nuxt SSR アプリケーションです。
 
 ## インストール
 
@@ -21,16 +21,16 @@ node .output/server/index.mjs
 
 | パターン | パス | 説明 |
 |------|------|------|
-| 問題のある実装 (Wrong) | `/pinia-context/wrong?user=Taro` | `await` 後に `useContextUserStore()` を呼ぶ |
-| 回避策 (setup) | `/pinia-context/setup?user=Taro` | `await` 前の同期部分で `useContextUserStore()` を取得する |
-| 回避策 (runWithContext) | `/pinia-context/run-with-context?user=Taro` | `await` 前に `useNuxtApp()` を退避し `runWithContext` 内で取得する |
+| 問題のある実装 (composable) | `/pinia-context/wrong?user=Taro` | composable 内の `await` 後に `useContextUserStore()` を呼ぶ（`nuxt=absent`） |
+| 問題のある実装 (middleware) | `/pinia-context/middleware-wrong?user=Taro` | `defineNuxtRouteMiddleware` 直下の `await` 後に `useContextUserStore()` を呼ぶ（`nuxt=present` だが汚染） |
+| 回避策A (setup) | `/pinia-context/setup?user=Taro` | `await` 前の同期部分で `useContextUserStore()` を取得する |
+| 回避策B (runWithContext) | `/pinia-context/run-with-context?user=Taro` | `await` 前に `useNuxtApp()` を退避し `runWithContext` 内で取得する |
+| 回避策C (explicit pinia) | `/pinia-context/explicit-pinia?user=Taro` | `await` 前に `usePinia()` を退避し `useContextUserStore(pinia)` に明示渡しする |
 
 ## 並行負荷環境での検証
 
-プロダクションサーバーがすでに起動している場合、またはスクリプトにサーバーのビルド／起動を任せる場合:
-
 ```bash
-bash scripts/verify.sh
+npm run verify
 ```
 
 任意の環境変数:
@@ -39,36 +39,10 @@ bash scripts/verify.sh
 - `PORT` (スクリプトがサーバーを起動する場合のデフォルト `3000`)
 - `ROUNDS` (各シナリオにおける並行 Taro + Hanako ペアの回数、デフォルト `20`)
 
-### 出力の見方
+## ESLint による静的検知の確認
 
-各行は次のようになります:
-
-```text
-[01] pinia-ctx-wrong-taro     status=200 expected=Taro     rendered=Hanako   nuxt=absent  pinia=2    result=MISMATCH
+```bash
+npm run lint
 ```
 
-| フィールド | 意味 |
-|-------|---------|
-| `status` | プロダクション SSR レスポンスの HTTP ステータス |
-| `expected` | そのリクエストのクエリパラメータ `user` |
-| `rendered` | SSR HTML 内の `data-testid="user"` からパースされた値 |
-| `nuxt` | `data-testid="nuxt"`（`present` / `absent`） |
-| `pinia` | `use*Store()` がバインドされた Pinia インスタンスのデバッグ ID |
-| `result` | `match` / `MISMATCH` / `bad-status` |
-
-**期待される挙動**
-
-- **pinia-context wrong**: `nuxt=absent` かつ並行リクエスト時に `MISMATCH`（両方のリクエストが単一の `pinia` ID を共有）
-- **pinia-context setup / run-with-context**: `nuxt=present` かつ `match` のみ（それぞれ異なる `pinia` ID を保持）
-
-各ケースの最後にあるサマリー行に集計結果が表示されます。
-
-## 主な実装ファイル
-
-- `composables/useWrongPiniaAfterAwait.ts` — 誤った実装。`await` の後に `useContextUserStore()` を呼び出している。すでに Nuxt コンテキストは失われているため（`tryUseNuxtApp()` は null、`useNuxtApp()` は例外をスロー）、Pinia ではエラーにならず `hasInjectionContext()` が false となり、`inject()` をスキップしてモジュールレベルの `activePinia` を使用する。最新のリクエストの Nuxt プラグインが `setActivePinia(pinia)` を行うため、重複する SSR リクエスト間で単一のストアが共有されてしまう。
-- `composables/useConsideredPiniaInSetup.ts` — 検討された実装。`await` 前の同期的な setup 部分で `useContextUserStore()` を呼び出すことで、`inject(piniaSymbol)` が該当リクエストの Pinia を返す。
-- `composables/useConsideredPiniaInRunWithContext.ts` — 検討された実装。`await` 前に `useNuxtApp()` を退避・取得しておき、`nuxtApp.runWithContext()` 内で `useContextUserStore()` を呼び出す。
-
-`nuxt.config.ts` で `experimental.asyncContext: false` を設定しているため、Node プロダクション SSR 上でネイティブの `await` により Nuxt コンテキストが失われます。
-
-`wrong` パスは失敗例を実証するために存在するため、修正（fix）しないでください。
+`eslint.config.mjs` の `no-restricted-syntax` ルールにより、問題のある `composables/useWrongPiniaAfterAwait.ts` と `middleware/wrongPinia.ts` の 2 件がエラーとして検出され、回避策 A〜C のファイルは通過します。
