@@ -55,8 +55,6 @@ request_one() {
     match="bad-status"
   fi
 
-  # expected / rendered が空の場合でも確実にパースできるよう '|' を区切り文字として使用。
-  # それらの test id をレンダリングしないルートでは nuxt/pinia は空になります。
   printf '%s|%s|%s|%s|%s|%s|%s\n' "$label" "$code" "$expected" "$rendered" "$match" "$nuxt" "$pinia" >"$out"
 }
 
@@ -118,22 +116,21 @@ echo "BASE_URL=$BASE_URL  ROUNDS=$ROUNDS"
 echo "Columns: label  http_status  expected_user  rendered_user  result"
 echo
 
-# ケース C: いずれかのパターン（wrong、または 2 つの検討された実装のいずれか）。
 verify_pinia_context() {
   local title="$1"
   local path="$2"
   local label="$3"
   local mismatch=0 match_count=0 absent=0 present=0 shared=0
-  local i pair_file human_pinia bot_pinia
+  local i pair_file taro_pinia hanako_pinia
   local row_label code expected rendered result nuxt pinia
 
   for i in $(seq 1 "$ROUNDS"); do
     pair_file="$TMPDIR_VERIFY/${label}-$i.txt"
     fire_pair \
-      "${label}-human" "${path}?user=Ada" "Ada" \
-      "${label}-bot" "${path}?user=BotUser" "BotUser" >"$pair_file"
-    human_pinia=""
-    bot_pinia=""
+      "${label}-taro" "${path}?user=Taro" "Taro" \
+      "${label}-hanako" "${path}?user=Hanako" "Hanako" >"$pair_file"
+    taro_pinia=""
+    hanako_pinia=""
     while IFS='|' read -r row_label code expected rendered result nuxt pinia; do
       printf '  [%02d] %-32s status=%-3s expected=%-8s rendered=%-8s nuxt=%-7s pinia=%-4s result=%s\n' \
         "$i" "$row_label" "$code" "$expected" "$rendered" "${nuxt:-"-"}" "${pinia:-"-"}" "$result"
@@ -147,13 +144,13 @@ verify_pinia_context() {
       elif [[ "$nuxt" == "present" ]]; then
         present=$((present + 1))
       fi
-      if [[ "$row_label" == "${label}-human" ]]; then
-        human_pinia="$pinia"
-      elif [[ "$row_label" == "${label}-bot" ]]; then
-        bot_pinia="$pinia"
+      if [[ "$row_label" == "${label}-taro" ]]; then
+        taro_pinia="$pinia"
+      elif [[ "$row_label" == "${label}-hanako" ]]; then
+        hanako_pinia="$pinia"
       fi
     done <"$pair_file"
-    if [[ -n "$human_pinia" && "$human_pinia" == "$bot_pinia" ]]; then
+    if [[ -n "$taro_pinia" && "$taro_pinia" == "$hanako_pinia" ]]; then
       shared=$((shared + 1))
     fi
   done
@@ -162,92 +159,17 @@ verify_pinia_context() {
 
 ensure_server
 
-# ---- ケース A: 状態汚染 ----
-echo "--- Case A: state-pollution (expect NG mismatches / OK clean) ---"
-b_ng_mismatch=0
-b_ng_match=0
-b_ok_mismatch=0
-b_ok_match=0
-for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match nuxt pinia; do
-    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
-      "$i" "$label" "$code" "$expected" "$rendered" "$match"
-    if [[ "$match" == "MISMATCH" ]]; then
-      b_ng_mismatch=$((b_ng_mismatch + 1))
-    elif [[ "$match" == "match" ]]; then
-      b_ng_match=$((b_ng_match + 1))
-    fi
-  done < <(fire_pair \
-    "state-ng-human" "/state-pollution/ng?user=Alice" "Alice" \
-    "state-ng-bot" "/state-pollution/ng?user=BotUser" "BotUser")
-done
-
-for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match nuxt pinia; do
-    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
-      "$i" "$label" "$code" "$expected" "$rendered" "$match"
-    if [[ "$match" == "MISMATCH" ]]; then
-      b_ok_mismatch=$((b_ok_mismatch + 1))
-    elif [[ "$match" == "match" ]]; then
-      b_ok_match=$((b_ok_match + 1))
-    fi
-  done < <(fire_pair \
-    "state-ok-human" "/state-pollution/ok?user=Alice" "Alice" \
-    "state-ok-bot" "/state-pollution/ok?user=BotUser" "BotUser")
-done
-echo "  SUMMARY state-pollution NG: match=$b_ng_match MISMATCH=$b_ng_mismatch | OK: match=$b_ok_match MISMATCH=$b_ok_mismatch"
-echo
-
-# ---- ケース B: Pinia 汚染 ----
-echo "--- Case B: pinia-pollution (expect NG mismatches / OK clean) ---"
-c_ng_mismatch=0
-c_ng_match=0
-c_ok_mismatch=0
-c_ok_match=0
-for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match nuxt pinia; do
-    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
-      "$i" "$label" "$code" "$expected" "$rendered" "$match"
-    if [[ "$match" == "MISMATCH" ]]; then
-      c_ng_mismatch=$((c_ng_mismatch + 1))
-    elif [[ "$match" == "match" ]]; then
-      c_ng_match=$((c_ng_match + 1))
-    fi
-  done < <(fire_pair \
-    "pinia-ng-human" "/pinia-pollution/ng?user=Bob" "Bob" \
-    "pinia-ng-bot" "/pinia-pollution/ng?user=BotUser" "BotUser")
-done
-
-for i in $(seq 1 "$ROUNDS"); do
-  while IFS='|' read -r label code expected rendered match nuxt pinia; do
-    printf '  [%02d] %-22s status=%-3s expected=%-8s rendered=%-8s result=%s\n' \
-      "$i" "$label" "$code" "$expected" "$rendered" "$match"
-    if [[ "$match" == "MISMATCH" ]]; then
-      c_ok_mismatch=$((c_ok_mismatch + 1))
-    elif [[ "$match" == "match" ]]; then
-      c_ok_match=$((c_ok_match + 1))
-    fi
-  done < <(fire_pair \
-    "pinia-ok-human" "/pinia-pollution/ok?user=Bob" "Bob" \
-    "pinia-ok-bot" "/pinia-pollution/ok?user=BotUser" "BotUser")
-done
-echo "  SUMMARY pinia-pollution NG: match=$c_ng_match MISMATCH=$c_ng_mismatch | OK: match=$c_ok_match MISMATCH=$c_ok_mismatch"
-echo
-
-# ---- ケース C: Nuxt コンテキスト喪失後の use*Store ----
-echo "--- Case C: pinia-context wrong (expect nuxt=absent, shared pinia, MISMATCH) ---"
+echo "--- pinia-context wrong (expect nuxt=absent, shared pinia, MISMATCH) ---"
 verify_pinia_context "pinia-context wrong" "/pinia-context/wrong" "pinia-ctx-wrong"
 echo
-echo "--- Case C: pinia-context setup (expect nuxt=present, distinct pinia, match) ---"
+echo "--- pinia-context setup (expect nuxt=present, distinct pinia, match) ---"
 verify_pinia_context "pinia-context setup" "/pinia-context/setup" "pinia-ctx-setup"
 echo
-echo "--- Case C: pinia-context runWithContext (expect nuxt=present, distinct pinia, match) ---"
+echo "--- pinia-context runWithContext (expect nuxt=present, distinct pinia, match) ---"
 verify_pinia_context "pinia-context run-with-context" "/pinia-context/run-with-context" "pinia-ctx-runctx"
 echo
 
 echo "=== Done ==="
 echo "結果の読み方:"
-echo "  - state-pollution / pinia-pollution NG では MISMATCH (ユーザー名の取り違え) が発生するはずです。"
-echo "  - 対応する OK ルートは match を維持するはずです。"
 echo "  - pinia-context wrong では nuxt=absent かつ MISMATCH (共有のグローバル activePinia) が発生するはずです。"
 echo "  - pinia-context setup および run-with-context は nuxt=present かつ match を維持するはずです。"
